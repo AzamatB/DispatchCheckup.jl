@@ -1,8 +1,8 @@
 # This file is machine-generated - editing it directly is not advised
 
-julia_version = "1.13.4"
+julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "945be49a00eb90a3438033836ccba451e2788b4b"
+project_hash = "62f2a2804ffb0dbc7031bc1048541c4530df9ac0"
 
 [[deps.Dates]]
 deps = ["Printf"]
@@ -13,7 +13,7 @@ version = "1.11.0"
 deps = ["DispatchDoctor", "MacroTools", "Scratch", "TOML"]
 path = "."
 uuid = "ca055ede-32eb-4961-937e-82d9c5ec6430"
-version = "0.2.8"
+version = "0.2.9"
 
 [[deps.DispatchDoctor]]
 deps = ["MacroTools", "Preferences"]
@@ -32,10 +32,10 @@ version = "0.4.29"
     EnzymeCore = "f151be2c-9106-41f4-ab19-57ee4f262869"
 
 [[deps.MacroTools]]
-git-tree-sha1 = "1e0228a030642014fe5cfe68c2c0a818f9e3f522"
+git-tree-sha1 = "8411b920f59d8c0e5bab56748e0619275dc13bbb"
 registries = "General"
 uuid = "1914dd2f-81c6-5fcd-8719-6d5c9610ff09"
-version = "0.5.16"
+version = "0.5.17"
 
 [[deps.Preferences]]
 deps = ["TOML"]
