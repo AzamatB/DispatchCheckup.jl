@@ -39,13 +39,19 @@ package_project(name; kws...) = Dict{String,Any}("name" => name, "uuid" => UUIDS
 # A package that uses the registered DispatchDoctor, which DispatchCheckup must leave to it.
 const USES_DOCTOR = Dict(
     "Project.toml" => package_project("DCUsesDoctor"; deps = Dict("DispatchDoctor" => REGISTERED_DOCTOR),
-                                      compat = Dict("DispatchDoctor" => "0.4.29")),
+                                      compat = Dict("DispatchDoctor" => "0.4.30")),
     "src/DCUsesDoctor.jl" => """
         module DCUsesDoctor
         import DispatchDoctor
         # Type-valued keywords retain the registered package's instability checks.
         DispatchDoctor.@stable typed_kw(x; T = Float64) = T(x)
         plain_unstable(x) = x > 0 ? x : 0.0
+        module NoInfer
+        import DispatchDoctor
+        DispatchDoctor.@stable annotated(x) = x > 0 ? x : 0.0
+        plain(x) = x > 0 ? x : 0.0
+        Base.Experimental.@compiler_options infer=false
+        end
         end
         """)
 

@@ -143,17 +143,14 @@ AMGX solver on the GPU and solve with it, so either could fail the other.
 
 ## The DispatchDoctor fork
 
-[AzamatB/DispatchDoctor.jl, branch `dispatchcheckup-v2`](https://github.com/AzamatB/DispatchDoctor.jl/tree/dispatchcheckup-v2)
-includes upstream main through `4559c329` (still version 0.4.29), the pending P5 fix, and
-the integration changes below. The rejected P2 change has been removed. DispatchCheckup's
-`[sources]` pins the fork to a commit, and Pkg also uses it for
-packages that add DispatchCheckup by URL or path. The fork keeps DispatchDoctor's name but
-has its own UUID. With the registered UUID, every environment
-with DispatchCheckup would resolve the registered DispatchDoctor to the fork, for the
-package, its dependencies and its tests, even with the two lines commented out (and an
-environment that fixed the registered release could not have the fork at all). As a
-separate package, nothing loads the fork in such a run. In a checked run, both are loaded:
-the registered release's `allow_unstable` still pauses the checks (P8), but its
+[AzamatB/DispatchDoctor.jl, branch `main`](https://github.com/AzamatB/DispatchDoctor.jl/tree/main)
+includes [upstream 0.4.30](https://github.com/MilesCranmer/DispatchDoctor.jl/releases/tag/v0.4.30)
+and the integration changes below. DispatchCheckup's `[sources]` pins the fork to a commit,
+and Pkg also uses it for packages that add DispatchCheckup by URL or path.
+The fork keeps DispatchDoctor's name and has its own UUID. This lets Pkg resolve both
+packages even when the project pins a registered release. With the two lines commented
+out, only the registered package loads if the project uses it. In a checked run, both
+can load. The registered release's `allow_unstable` still pauses the checks (P8), but its
 `register_macro!` does not reach them (that of `DispatchCheckup.DispatchDoctor` does), and
 the checks throw the fork's `TypeInstabilityError`, a different type from the registered
 one. The package's own `@stable` and `@unstable` blocks are recognized by name and left to
@@ -172,6 +169,9 @@ Merged upstream fixes:
   trace of a `TypeInstabilityError`.
 - **P4** ([#134](https://github.com/MilesCranmer/DispatchDoctor.jl/pull/134)) The generated
   check qualifies `!` and `Val`, so it works in a `baremodule`.
+- **P5** ([#135](https://github.com/MilesCranmer/DispatchDoctor.jl/pull/135)) The check
+  skips modules that turn inference off (`@compiler_options infer=false`, common in JLL
+  packages), where every call would look unstable.
 - **P6** ([#136](https://github.com/MilesCranmer/DispatchDoctor.jl/pull/136)) An argument
   `::Type{K}` where `K` is itself a type of types (`DataType`, say) is specialized on
   correctly, which removes a false positive.
@@ -187,9 +187,6 @@ automatically accepted merely because the actual value of `T` is a concrete type
 
 Remaining fork changes:
 
-- **P5** ([#135](https://github.com/MilesCranmer/DispatchDoctor.jl/pull/135), still open)
-  No check in modules that turn inference off (`@compiler_options infer=false`, common in
-  JLL packages), where every call would look unstable.
 - **P7** The integration surface: `DISPATCHCHECKUP_PATCHLEVEL`,
   `stabilize_expression(mod, ex; ...)` (as above, without the "found no compatible
   functions" warning, so it can run on every expression) and
