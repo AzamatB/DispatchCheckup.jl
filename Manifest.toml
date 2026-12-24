@@ -2,7 +2,7 @@
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "f64a6ad59bb5833173d5607c2715e6f3c3eb1188"
+project_hash = "3cb757237ef19af12f3152d2487965d178403dce"
 
 [[deps.Dates]]
 deps = ["Printf"]
@@ -17,8 +17,8 @@ version = "0.2.10"
 
 [[deps.DispatchDoctor]]
 deps = ["MacroTools", "Preferences"]
-git-tree-sha1 = "ae42b29d2829af00ec6b417fd393aa87bc479f9a"
-repo-rev = "1246ceb500a01f7911629437d8e31053a94a794d"
+git-tree-sha1 = "0e1df071f699d9085bb645205ff879a62c0793f1"
+repo-rev = "8dd7f3fe2b9ca421c15232b0f758428c45cb758d"
 repo-url = "https://github.com/AzamatB/DispatchDoctor.jl"
 uuid = "c2bcafe0-aaa5-4bef-983d-8af4248d41f3"
 version = "0.4.30"

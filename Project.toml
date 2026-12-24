@@ -10,7 +10,7 @@ Scratch = "6c6a2e73-6563-6170-7368-637461726353"
 TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 
 [sources]
-DispatchDoctor = {url = "https://github.com/AzamatB/DispatchDoctor.jl", rev = "1246ceb500a01f7911629437d8e31053a94a794d"}
+DispatchDoctor = {url = "https://github.com/AzamatB/DispatchDoctor.jl", rev = "8dd7f3fe2b9ca421c15232b0f758428c45cb758d"}
 [compat]
 DispatchDoctor = "0.4.30"
 MacroTools = "0.5.17"
