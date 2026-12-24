@@ -45,7 +45,7 @@ project that used DispatchCheckup 0.1 runs `Pkg.update("DispatchCheckup")` after
 the compat entry; if Pkg still reports an empty intersection with 0.1.2, remove the old
 record (`Pkg.rm("DispatchCheckup")`) and add it again.
 
-DispatchCheckup needs a [fork of DispatchDoctor](https://github.com/AzamatB/DispatchDoctor.jl/tree/dispatchcheckup-v2)
+DispatchCheckup needs a [fork of DispatchDoctor](https://github.com/AzamatB/DispatchDoctor.jl/tree/main)
 (see [the design notes](docs/design.md)). Its own `[sources]` names the fork, and Pkg picks
 it up from there. The fork has its own UUID, so it is a separate package that only
 DispatchCheckup loads: with the registered DispatchDoctor's UUID, it would replace that
@@ -171,11 +171,11 @@ its `@stable` and `@unstable` blocks are left to the registered DispatchDoctor. 
 `allow_unstable` pauses the checks too, but its `register_macro!` does not reach them: use
 `DispatchCheckup.DispatchDoctor.register_macro!` in a checked run.
 
-The DispatchDoctor fork includes upstream's merged fixes for wide calls, `@__DIR__` and
-`@__FILE__` inside checked functions, `baremodule`s, `Type{K}` arguments where `K` is itself
-a type of types, and Julia 1.10 inference with `Union{}` arguments. It also retains the
-pending [#135](https://github.com/MilesCranmer/DispatchDoctor.jl/pull/135) change to skip
-checks in modules with inference turned off, plus the integration described above.
+The fork includes the fixes in [DispatchDoctor 0.4.30](https://github.com/MilesCranmer/DispatchDoctor.jl/releases/tag/v0.4.30)
+for wide calls, `@__DIR__` and `@__FILE__` inside checked functions, `baremodule`s,
+`Type{K}` arguments where `K` is itself a type of types, and Julia 1.10 inference with
+`Union{}` arguments. The fork and the registered 0.4.30 release both skip checks in
+modules with inference turned off ([#135](https://github.com/MilesCranmer/DispatchDoctor.jl/pull/135)).
 
 Type-valued keyword arguments now follow upstream's behavior: calls such as
 `f(x; T = Float32)` can report an instability when the inferred keyword type is `DataType`.

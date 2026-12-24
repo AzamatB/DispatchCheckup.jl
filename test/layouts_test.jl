@@ -99,7 +99,7 @@ end
             "test/Project.toml" => Dict(
                 "deps" => merge(Dict(n => UUIDS[n] for n in ("DCAllowUnstable", "DispatchCheckup", "Test")),
                                 Dict("DispatchDoctor" => Fixtures.REGISTERED_DOCTOR)),
-                "compat" => Dict("DispatchCheckup" => "0.2", "DispatchDoctor" => "0.4.29"),
+                "compat" => Dict("DispatchCheckup" => "0.2", "DispatchDoctor" => "0.4.30"),
                 "sources" => Dict("DCAllowUnstable" => Dict("path" => ".."),
                                   "DispatchCheckup" => Dict("path" => CHECKUP)))))
         for (lines, marker, args) in ((ALLOW_UNSTABLE_LINES, "DCT_CHECKED", "julia_args = [\"--threads=4\"]"),

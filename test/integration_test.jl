@@ -504,7 +504,7 @@ end
     fake = joinpath(sandbox, "FakeDoctor")
     write_files(fake, Dict("src/DispatchDoctor.jl" => "module DispatchDoctor\nconst JULIA_OK = true\nend\n",
                            "Project.toml" => Dict("name" => "DispatchDoctor", "uuid" => UUIDS["DispatchDoctor"],
-                                                  "version" => "0.4.29")))
+                                                  "version" => "0.4.30")))
     unforked = joinpath(sandbox, "unforked")
     manifest = Fixtures.TOML.parsefile(joinpath(env, "Manifest.toml"))
     for records in values(manifest["deps"]), record in records
@@ -512,7 +512,7 @@ end
     end
     records::Vector{Any} = manifest["deps"]["DispatchDoctor"]  # (the fork and the registered one)
     records[findfirst(r -> r["uuid"] == UUIDS["DispatchDoctor"], records)] =
-        Dict("uuid" => UUIDS["DispatchDoctor"], "version" => "0.4.29", "path" => fake)
+        Dict("uuid" => UUIDS["DispatchDoctor"], "version" => "0.4.30", "path" => fake)
     write_files(unforked, Dict("Project.toml" => Fixtures.TOML.parsefile(joinpath(env, "Project.toml")),
                                "Manifest.toml" => manifest))
     result = run_script(unforked, "unforked", script("println(\"DCT_BODY_RAN\")"))
@@ -530,6 +530,9 @@ end
             registered, fork = DCUsesDoctor.DispatchDoctor, DispatchCheckup.DispatchDoctor
             @test_throws registered.TypeInstabilityError DCUsesDoctor.typed_kw(1; T = Float32)
             @test_throws fork.TypeInstabilityError DCUsesDoctor.plain_unstable(1)
+            # Both respect infer=false even when the module sets it after the definitions.
+            @test DCUsesDoctor.NoInfer.annotated(1) === 1
+            @test DCUsesDoctor.NoInfer.plain(1) === 1
         end
         """; pkg = :DCUsesDoctor)))
     @test result.code == 0
