@@ -5,11 +5,8 @@ import DispatchCheckup
 const TOML = DispatchCheckup.TOML
 
 const CHECKUP = pkgdir(DispatchCheckup)
-# The registered DispatchDoctor; the fork has its own UUID ("DispatchDoctor" here).
-const REGISTERED_DOCTOR = "8d63f2c5-f18a-4cf2-ba9d-b3f60fc568c8"
-const FORK = TOML.parsefile(joinpath(CHECKUP, "Project.toml"))["deps"]["DispatchDoctor"]
 const UUIDS = Dict("DispatchCheckup" => "ca055ede-32eb-4961-937e-82d9c5ec6430",
-                   "DispatchDoctor" => FORK,
+                   "DispatchDoctor" => "8d63f2c5-f18a-4cf2-ba9d-b3f60fc568c8",
                    "Test" => "8dfed614-e22c-5e08-85e1-65c5234f0b40",
                    "Dates" => "ade2ca70-3891-5945-98fb-dc099432e06a",
                    "Unicode" => "4ec0a83e-493e-50e2-b9ac-8f72acf5a8f5",
@@ -36,14 +33,13 @@ end
 package_project(name; kws...) = Dict{String,Any}("name" => name, "uuid" => UUIDS[name],
                                                  "version" => "0.1.0", (String(k) => v for (k, v) in kws)...)
 
-# A package that uses the registered DispatchDoctor, which DispatchCheckup must leave to it.
+# A package that uses DispatchDoctor itself.
 const USES_DOCTOR = Dict(
-    "Project.toml" => package_project("DCUsesDoctor"; deps = Dict("DispatchDoctor" => REGISTERED_DOCTOR),
-                                      compat = Dict("DispatchDoctor" => "0.4.30")),
+    "Project.toml" => package_project("DCUsesDoctor"; deps = Dict("DispatchDoctor" => UUIDS["DispatchDoctor"]),
+                                      compat = Dict("DispatchDoctor" => "0.4.31")),
     "src/DCUsesDoctor.jl" => """
         module DCUsesDoctor
         import DispatchDoctor
-        # Type-valued keywords retain the registered package's instability checks.
         DispatchDoctor.@stable typed_kw(x; T = Float64) = T(x)
         plain_unstable(x) = x > 0 ? x : 0.0
         module NoInfer

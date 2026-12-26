@@ -18,7 +18,7 @@ using Test, MyPackage
 
 Every function of `MyPackage` (its module, submodules, included files and extensions) is
 then checked: a call whose return type is not concrete throws DispatchDoctor's
-`TypeInstabilityError` (that of the fork below), and the test that made the call fails.
+`TypeInstabilityError`, and the test that made the call fails.
 Comment out the two lines and the run is an ordinary one, as if DispatchCheckup did not
 exist.
 
@@ -45,20 +45,10 @@ project that used DispatchCheckup 0.1 runs `Pkg.update("DispatchCheckup")` after
 the compat entry; if Pkg still reports an empty intersection with 0.1.2, remove the old
 record (`Pkg.rm("DispatchCheckup")`) and add it again.
 
-DispatchCheckup needs a [fork of DispatchDoctor](https://github.com/AzamatB/DispatchDoctor.jl/tree/main)
-(see [the design notes](docs/design.md)). Its own `[sources]` names the fork, and Pkg picks
-it up from there. The fork has its own UUID, so it is a separate package that only
-DispatchCheckup loads: with the registered DispatchDoctor's UUID, it would replace that
-package in any environment that also has DispatchCheckup, even with the two lines commented
-out. If your package, its dependencies or its tests use the registered DispatchDoctor, they
-keep using it, in ordinary and in checked runs. In a checked run, the registered
-`DispatchDoctor.allow_unstable` also pauses the checks, so tests that use it work unchanged.
-The fork captures the registered package's flag once, when it loads, and the checks read
-it without a lock or a lookup, so threads that run checked code inside one
-`allow_unstable` (a `Threads.@threads` loop, say) are all paused. The errors that the
-checks throw are the fork's `DispatchCheckup.DispatchDoctor.TypeInstabilityError`, which
-the registered `DispatchDoctor.TypeInstabilityError` does not match (in `@test_throws`,
-say).
+DispatchCheckup uses the registered DispatchDoctor, 0.4.31 or later, the same package that
+your package, its dependencies or its tests may use. In a checked run, its `allow_unstable`
+pauses the checks and `@test_throws DispatchDoctor.TypeInstabilityError` matches their
+errors. If your tests do not depend on DispatchDoctor, it is `DispatchCheckup.DispatchDoctor`.
 
 ## Options
 
@@ -166,22 +156,8 @@ only the calls that the tests make. A definition that `@stable` cannot take make
 package (or the extension) fail to load in the checked run; exclude it with `unstable=`.
 Examples are `Base.@ccallable` and `CUDA.@device_override f(x) = ...`: DispatchDoctor
 applies the macro to its inferred copy of `f` too (exclude it as `:f => "src/file.jl:LINE"`,
-which keeps any other method of `f` checked). If the package itself uses DispatchDoctor,
-its `@stable` and `@unstable` blocks are left to the registered DispatchDoctor. Its
-`allow_unstable` pauses the checks too, but its `register_macro!` does not reach them: use
-`DispatchCheckup.DispatchDoctor.register_macro!` in a checked run.
-
-The fork includes the fixes in [DispatchDoctor 0.4.30](https://github.com/MilesCranmer/DispatchDoctor.jl/releases/tag/v0.4.30)
-for wide calls, `@__DIR__` and `@__FILE__` inside checked functions, `baremodule`s,
-`Type{K}` arguments where `K` is itself a type of types, and Julia 1.10 inference with
-`Union{}` arguments. The fork and the registered 0.4.30 release both skip checks in
-modules with inference turned off ([#135](https://github.com/MilesCranmer/DispatchDoctor.jl/pull/135)).
-
-Type-valued keyword arguments now follow upstream's behavior: calls such as
-`f(x; T = Float32)` can report an instability when the inferred keyword type is `DataType`.
-The fork no longer includes the rejected [#132](https://github.com/MilesCranmer/DispatchDoctor.jl/pull/132)
-change, which specialized these keywords on their values and could hide instabilities
-when the type was only known at run time.
+which keeps any other method of `f` checked). The package's own `@stable` and `@unstable`
+blocks are left as they are.
 
 A checked run also fails, with a message, when:
 
