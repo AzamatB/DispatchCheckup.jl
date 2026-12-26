@@ -221,9 +221,14 @@ export CHECKUP, DOCUMENTED, Fixtures, LINED, UUIDS, env, files_unchanged, fixtur
 end
 
 @testitem "a new configuration rebuilds the precompiled image" setup = [Checkups] begin
+    # (an extension has no preferences of its own: the options reach it through `@stable` alone)
+    ext = "using Dates; ext = Base.get_extension(DCFixture, :DCFixtureDatesExt); "
     for (options, body) in (("", "@test detected(DCFixture.unstable, 1)"),
                             ("unstable = :unstable", "@test DCFixture.unstable(1) == 1"),
-                            ("mode = \"warn\"", "@test (@test_logs (:warn,) match_mode = :any DCFixture.unstable(1)) == 1"),
+                            ("mode = \"warn\"", ext * """
+                                @test (@test_logs (:warn,) match_mode = :any DCFixture.unstable(1)) == 1
+                                @test (@test_logs (:warn,) match_mode = :any ext.ext_unstable(1)) == 1"""),
+                            ("union_limit = 2", ext * "@test DCFixture.unstable(1) == ext.ext_unstable(1) == 1"),
                             ("", "@test detected(DCFixture.unstable, 1)"))
         result = show_failure(run_script(env, "rebuild", depot = own("rebuild"), script(body; options)))
         @test result.code == 0
@@ -494,6 +499,23 @@ end
         "DCT_ROOT" => fixture_root, "JULIA_LOAD_PATH" => join(["@", env, "@stdlib"], separator))))
     @test result.code == 0
     files_unchanged()
+end
+
+@testitem "an older DispatchDoctor in the active project is refused" setup = [Checkups] begin
+    # DispatchCheckup comes from `env`, and DispatchDoctor from the active project's Manifest
+    old, uuid = joinpath(sandbox, "old"), UUIDS["DispatchDoctor"]
+    write_files(old, Dict(
+        "Project.toml" => Dict("deps" => Dict("DispatchDoctor" => uuid)),
+        "Manifest.toml" => Dict("manifest_format" => "2.0", "deps" => Dict("DispatchDoctor" => [
+            Dict("path" => "DispatchDoctor", "uuid" => uuid, "version" => "0.4.30")])),
+        "DispatchDoctor/Project.toml" => Dict("name" => "DispatchDoctor", "uuid" => uuid, "version" => "0.4.30"),
+        "DispatchDoctor/src/DispatchDoctor.jl" => "module DispatchDoctor\nconst JULIA_OK = true\nend\n",
+        "run.jl" => script("println(\"DCT_RAN\")")))
+    result = julia("--project=$old", joinpath(old, "run.jl"); dir = old, env = Dict(
+        "JULIA_LOAD_PATH" => join(["@", env, "@stdlib"], Sys.iswindows() ? ";" : ":"),
+        "JULIA_DEPOT_PATH" => Fixtures.depot_path(own("old"))))
+    @test result.code != 0 && !occursin("DCT_RAN", result.output)
+    @test occursin("needs DispatchDoctor 0.4.31 or later, not the loaded 0.4.30", result.output)
 end
 
 @testitem "a package that uses DispatchDoctor itself" setup = [Checkups] begin

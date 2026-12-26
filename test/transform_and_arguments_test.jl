@@ -174,6 +174,10 @@ end
             e = try DC._check_options(uuid, config("error")); nothing catch e; e end
             @test occursin("would use (mode = \"warn\"", sprint(showerror, e))
             @test occursin("in DCPrefs, not the requested (mode = \"error\"", sprint(showerror, e))
+            for (option, value) in (("union_limit", 2), ("codegen_level", "min"))
+                write(joinpath(dir, "LocalPreferences.toml"), "[DCPrefs]\ndispatch_doctor_$option = $(repr(value))\n")
+                @test_throws "$option = $(repr(value))" DC._check_options(uuid, config("error"))
+            end
         finally
             popfirst!(LOAD_PATH)
         end

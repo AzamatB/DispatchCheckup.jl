@@ -1,7 +1,7 @@
 # DispatchCheckup design
 
 **Goal.** Test a package as if DispatchDoctor's `@stable` wrapped its whole module, without
-touching its source, and with no trace of DispatchCheckup once the two lines at the top of
+touching its source, and without loading DispatchCheckup once the two lines at the top of
 `test/runtests.jl` are commented out.
 
 ## Activation
@@ -9,8 +9,10 @@ touching its source, and with no trace of DispatchCheckup once the two lines at 
 `dispatch_doctor(:MyPackage; ...)` runs in the test process, before `using MyPackage`. It
 does no work outside that call: importing DispatchCheckup only loads it.
 
-1. **Refuse** if `MyPackage` is already loaded, if `mode` is not `"error"` or `"warn"`, or
-   if DispatchDoctor is disabled on this Julia version. A second call with the same options
+1. **Refuse** if `MyPackage` is already loaded, if `mode` is not `"error"` or `"warn"`, if
+   the loaded DispatchDoctor is older than 0.4.31 (the active project's Manifest decides
+   which one Base loads, also where DispatchCheckup comes from another environment), or if
+   DispatchDoctor is disabled on this Julia version. A second call with the same options
    does nothing; any other second call is an error.
 2. **Locate** the package as Base would load it (`Base.identify_package`,
    `Base.locate_package`, so `entryfile` and `JuliaProject.toml` are honoured), and its

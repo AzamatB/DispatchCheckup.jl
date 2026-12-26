@@ -19,8 +19,7 @@ using Test, MyPackage
 Every function of `MyPackage` (its module, submodules, included files and extensions) is
 then checked: a call whose return type is not concrete throws DispatchDoctor's
 `TypeInstabilityError`, and the test that made the call fails.
-Comment out the two lines and the run is an ordinary one, as if DispatchCheckup did not
-exist.
+Comment out the two lines and the run is an ordinary one: DispatchCheckup is not loaded.
 
 ## Installation
 
@@ -49,6 +48,9 @@ DispatchCheckup uses the registered DispatchDoctor, 0.4.31 or later, the same pa
 your package, its dependencies or its tests may use. In a checked run, its `allow_unstable`
 pauses the checks and `@test_throws DispatchDoctor.TypeInstabilityError` matches their
 errors. If your tests do not depend on DispatchDoctor, it is `DispatchCheckup.DispatchDoctor`.
+An environment with DispatchCheckup holds that version of DispatchDoctor whether or not the
+two lines are commented out. A project with an older one updates both:
+`Pkg.update(["DispatchCheckup", "DispatchDoctor"])`.
 
 ## Options
 
@@ -157,7 +159,9 @@ package (or the extension) fail to load in the checked run; exclude it with `uns
 Examples are `Base.@ccallable` and `CUDA.@device_override f(x) = ...`: DispatchDoctor
 applies the macro to its inferred copy of `f` too (exclude it as `:f => "src/file.jl:LINE"`,
 which keeps any other method of `f` checked). The package's own `@stable` and `@unstable`
-blocks are left as they are.
+definitions are not wrapped again, but the run's `mode` and `union_limit` replace the options
+written on its `@stable`, `unstable=` does not exempt a definition that has its own `@stable`,
+and files included inside its `@unstable` blocks are checked.
 
 A checked run also fails, with a message, when:
 
