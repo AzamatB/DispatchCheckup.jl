@@ -84,7 +84,12 @@ function _activate(pkg::Symbol, exclusions::Vector{Exclusion}, guards::Vector{St
             return nothing
         error("DispatchCheckup is already active for $(a.config.id.name), with other options")
     end
-    _check_doctor()
+    # (`[compat]` binds Pkg, not Base: where DispatchCheckup comes from another environment on
+    # LOAD_PATH than the active project, Base loads the DispatchDoctor of that project)
+    pkgversion(DispatchDoctor) >= v"0.4.31" ||
+        error("DispatchCheckup needs DispatchDoctor 0.4.31 or later, not the loaded ",
+              pkgversion(DispatchDoctor), " ($(pkgdir(DispatchDoctor))): update it in the active project")
+    DispatchDoctor.JULIA_OK || error("DispatchDoctor is disabled on Julia $VERSION")
     foreach(f -> isfile(f) || throw(ArgumentError("original= file $f does not exist")), guards)
     # A Julia process started by a checked run inherits its per-run environment: set it
     # aside, so that this process is checked (and runs its guards) as if started normally.
@@ -129,16 +134,6 @@ function _activate(pkg::Symbol, exclusions::Vector{Exclusion}, guards::Vector{St
                           directory, guard, Set{Base.PkgId}(), String[])
     push!(Base.package_callbacks, _check_loaded)
     atexit(_finish)
-    return nothing
-end
-
-# The DispatchDoctor that is loaded must be the fork from DispatchCheckup's [sources].
-function _check_doctor()
-    isdefined(DispatchDoctor, :DISPATCHCHECKUP_PATCHLEVEL) &&
-        DispatchDoctor.DISPATCHCHECKUP_PATCHLEVEL >= 3 ||
-        error("DispatchCheckup needs the DispatchDoctor fork named in its [sources], " *
-              "not $(pathof(DispatchDoctor))")
-    DispatchDoctor.JULIA_OK || error("DispatchDoctor is disabled on Julia $VERSION")
     return nothing
 end
 

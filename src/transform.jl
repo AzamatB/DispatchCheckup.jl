@@ -121,7 +121,7 @@ _ismacro(ex, name::Symbol) = Meta.isexpr(ex, :macrocall) && ex.args[1] in
 # Apply DispatchDoctor to one top-level expression `ex` of module `mod`:
 # (1) wrap the definitions selected by unstable= in `@unstable`, (2) send nested include
 # calls through `_include` (so that this applies to the included files too), then
-# (3) stabilize `ex` exactly as `@stable` would in `mod`.
+# (3) apply `@stable` to `ex` in `mod`.
 function _transform(mod::Module, ex, source::Union{LineNumberNode,Nothing} = nothing)
     cfg = CONFIG[]
     cfg === nothing && error("DispatchCheckup: no checked package is being loaded")
@@ -137,9 +137,17 @@ function _transform(mod::Module, ex, source::Union{LineNumberNode,Nothing} = not
         call = _include_call(e)
         return call === nothing ? nothing : Expr(:call, _include, call...)
     end
-    return DispatchDoctor.stabilize_expression(mod, ex; default_mode = cfg.mode,
-        default_codegen_level = "debug", default_union_limit = cfg.union_limit,
-        source_info = source)
+    return _stable(mod, ex, cfg, something(source, _first_line(ex), LineNumberNode(0, :none)))
+end
+
+# The expansion of `@stable default_mode=... begin ex end` in `mod`. The logger drops the
+# macro's warning that it found no function to check, true of most statements.
+function _stable(mod::Module, ex, cfg::Config, source::LineNumberNode)
+    expansion = Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
+        DispatchDoctor.var"@stable"(source, mod, :(default_mode = $(cfg.mode)),
+            :(default_codegen_level = "debug"), :(default_union_limit = $(cfg.union_limit)), ex)
+    end
+    return only(expansion.args)  # (the macro returns `esc(...)`)
 end
 
 _include(mapper, mod::Module, path::AbstractString) =
@@ -147,13 +155,15 @@ _include(mapper, mod::Module, path::AbstractString) =
 # (`x.include(...)` where `x` is not a module: the call as it was written)
 _include(mapper, x, path) = mapper === identity ? x.include(path) : x.include(mapper, path)
 
-# Check (2): DispatchDoctor resolves the requested options for `mod` (a module, or the
-# package's UUID), so that no preference (such as `dispatch_doctor_mode = "disable"`)
-# switches the checks off.
+# Check (2): the preferences of `mod` (a module, or the package's UUID), which win over the
+# options given to `@stable`, are the requested options, so that none (such as
+# `dispatch_doctor_mode = "disable"`) switches the checks off.
 function _check_options(mod::Union{Module,Base.UUID}, cfg::Config)
     wanted = (mode = cfg.mode, union_limit = cfg.union_limit, codegen_level = "debug")
-    found = DispatchDoctor.stabilization_options(mod; default_mode = cfg.mode,
-        default_codegen_level = "debug", default_union_limit = cfg.union_limit)
+    preferences = Base.get_preferences(mod isa Module ? Base.PkgId(mod).uuid : mod)
+    found = (mode = get(preferences, "dispatch_doctor_mode", wanted.mode),
+             union_limit = get(preferences, "dispatch_doctor_union_limit", wanted.union_limit),
+             codegen_level = get(preferences, "dispatch_doctor_codegen_level", wanted.codegen_level))
     found == wanted || error("DispatchCheckup: DispatchDoctor would use $found in ",
                              mod isa Module ? mod : cfg.id.name, ", not the requested $wanted")
     return nothing

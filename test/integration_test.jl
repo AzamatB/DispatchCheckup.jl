@@ -221,9 +221,14 @@ export CHECKUP, DOCUMENTED, Fixtures, LINED, UUIDS, env, files_unchanged, fixtur
 end
 
 @testitem "a new configuration rebuilds the precompiled image" setup = [Checkups] begin
+    # (an extension has no preferences of its own: the options reach it through `@stable` alone)
+    ext = "using Dates; ext = Base.get_extension(DCFixture, :DCFixtureDatesExt); "
     for (options, body) in (("", "@test detected(DCFixture.unstable, 1)"),
                             ("unstable = :unstable", "@test DCFixture.unstable(1) == 1"),
-                            ("mode = \"warn\"", "@test (@test_logs (:warn,) match_mode = :any DCFixture.unstable(1)) == 1"),
+                            ("mode = \"warn\"", ext * """
+                                @test (@test_logs (:warn,) match_mode = :any DCFixture.unstable(1)) == 1
+                                @test (@test_logs (:warn,) match_mode = :any ext.ext_unstable(1)) == 1"""),
+                            ("union_limit = 2", ext * "@test DCFixture.unstable(1) == ext.ext_unstable(1) == 1"),
                             ("", "@test detected(DCFixture.unstable, 1)"))
         result = show_failure(run_script(env, "rebuild", depot = own("rebuild"), script(body; options)))
         @test result.code == 0
@@ -263,20 +268,19 @@ end
             @test DCFixture.where_dir() == joinpath(ENV["DCT_ROOT"], "src")
             @test DCFixture.INIT_DIR[] == ENV["DCT_ROOT"]  # (in __init__, from the image)
             @test isdefined(DCFixture, Symbol("#DispatchCheckup"))  # (the module doing that)
-            # other packages keep the registered DispatchDoctor and its keyword checks
-            @test pathof(DCUsesDoctor.DispatchDoctor) != pathof(DispatchCheckup.DispatchDoctor)
+            # other packages use the same DispatchDoctor
+            @test DCUsesDoctor.DispatchDoctor === DispatchCheckup.DispatchDoctor
             @test detected(DCUsesDoctor.typed_kw, 1; T = Float32)
             # Julia processes started here are checked too, or with their own options
             child(file) = read(`\$(Base.julia_cmd()) --project=\$(Base.active_project()) \$file`, String)
             @test occursin("DCT_CHILD_PLAIN true true", child("child_plain.jl"))
             @test occursin("DCT_CHILD_OWN 1 true", child("child_own.jl"))
             @test detected(DCFixture.unstable, 1)
-            # merged upstream fixes and the retained infer=false behavior
             args = ntuple(Float64, Val(36))
             allocations(args) = @allocated DCFixture.wide(args...)
             @test DCFixture.wide(args...) == 37.0
             @test allocations(args) == 0
-            # Type keywords follow upstream, including when their values are only known at run time.
+            # type-valued keywords are inferred as `DataType`
             @test_throws DispatchCheckup.DispatchDoctor.TypeInstabilityError DCFixture.typed_kw(1; T = Float32)
             dynamic_kw(T) = DCFixture.typed_kw(1; T)
             @test_throws DispatchCheckup.DispatchDoctor.TypeInstabilityError dynamic_kw(Any[Float32][1])
@@ -435,8 +439,6 @@ end
         println("DCT_USES_DOCTOR=", pathof(DCUsesDoctor.DispatchDoctor), " ",
                 detected(DCUsesDoctor.typed_kw, 1; T = Float32))
         println("DCT_VALUES=", DCFixture.unstable(1), " ", DCFixture.Sub.twin(-1))
-        println("DCT_FORK=", any(id -> string(id.uuid) == "$(UUIDS["DispatchDoctor"])",
-                                 keys(Base.loaded_modules)))
         println("DCT_ENV=", sort!(filter(startswith("DISPATCH_CHECKUP"), collect(keys(ENV)))))
         println("DCT_LOAD_PATH=", LOAD_PATH)
         println("DCT_MODULES=", sort!([id.name for id in keys(Base.loaded_modules)]))
@@ -446,8 +448,7 @@ end
     @test off.code == absent.code == 0
     @test markers(off.output, "DCT_") == markers(absent.output, "DCT_")
     @test "DCT_VALUES=1 0.0" in markers(off.output, "DCT_VALUES")
-    @test "DCT_FORK=false" in markers(off.output, "DCT_FORK")
-    @test endswith(only(markers(off.output, "DCT_USES_DOCTOR")), " true")  # (registered)
+    @test endswith(only(markers(off.output, "DCT_USES_DOCTOR")), " true")
     @test "DCT_PATHOF=$(joinpath(fixture_root, "src", "DCFixture.jl"))" in markers(off.output, "DCT_PATHOF")
     files_unchanged()
 end
@@ -500,37 +501,30 @@ end
     files_unchanged()
 end
 
-@testitem "check (2): the DispatchDoctor fork must be loaded" setup = [Checkups] begin
-    fake = joinpath(sandbox, "FakeDoctor")
-    write_files(fake, Dict("src/DispatchDoctor.jl" => "module DispatchDoctor\nconst JULIA_OK = true\nend\n",
-                           "Project.toml" => Dict("name" => "DispatchDoctor", "uuid" => UUIDS["DispatchDoctor"],
-                                                  "version" => "0.4.30")))
-    unforked = joinpath(sandbox, "unforked")
-    manifest = Fixtures.TOML.parsefile(joinpath(env, "Manifest.toml"))
-    for records in values(manifest["deps"]), record in records
-        haskey(record, "path") && (record["path"] = normpath(env, record["path"]))
-    end
-    records::Vector{Any} = manifest["deps"]["DispatchDoctor"]  # (the fork and the registered one)
-    records[findfirst(r -> r["uuid"] == UUIDS["DispatchDoctor"], records)] =
-        Dict("uuid" => UUIDS["DispatchDoctor"], "version" => "0.4.30", "path" => fake)
-    write_files(unforked, Dict("Project.toml" => Fixtures.TOML.parsefile(joinpath(env, "Project.toml")),
-                               "Manifest.toml" => manifest))
-    result = run_script(unforked, "unforked", script("println(\"DCT_BODY_RAN\")"))
-    @test result.code != 0
-    @test occursin("needs the DispatchDoctor fork", result.output)
-    @test occursin(joinpath(fake, "src", "DispatchDoctor.jl"), result.output)
-    @test !occursin("DCT_BODY_RAN", result.output)
-    files_unchanged()
+@testitem "an older DispatchDoctor in the active project is refused" setup = [Checkups] begin
+    # DispatchCheckup comes from `env`, and DispatchDoctor from the active project's Manifest
+    old, uuid = joinpath(sandbox, "old"), UUIDS["DispatchDoctor"]
+    write_files(old, Dict(
+        "Project.toml" => Dict("deps" => Dict("DispatchDoctor" => uuid)),
+        "Manifest.toml" => Dict("manifest_format" => "2.0", "deps" => Dict("DispatchDoctor" => [
+            Dict("path" => "DispatchDoctor", "uuid" => uuid, "version" => "0.4.30")])),
+        "DispatchDoctor/Project.toml" => Dict("name" => "DispatchDoctor", "uuid" => uuid, "version" => "0.4.30"),
+        "DispatchDoctor/src/DispatchDoctor.jl" => "module DispatchDoctor\nconst JULIA_OK = true\nend\n",
+        "run.jl" => script("println(\"DCT_RAN\")")))
+    result = julia("--project=$old", joinpath(old, "run.jl"); dir = old, env = Dict(
+        "JULIA_LOAD_PATH" => join(["@", env, "@stdlib"], Sys.iswindows() ? ";" : ":"),
+        "JULIA_DEPOT_PATH" => Fixtures.depot_path(own("old"))))
+    @test result.code != 0 && !occursin("DCT_RAN", result.output)
+    @test occursin("needs DispatchDoctor 0.4.31 or later, not the loaded 0.4.30", result.output)
 end
 
-@testitem "a package that uses the registered DispatchDoctor itself" setup = [Checkups] begin
+@testitem "a package that uses DispatchDoctor itself" setup = [Checkups] begin
     result = show_failure(run_script(env, "uses_doctor", script("""
+        using DCUsesDoctor.DispatchDoctor: TypeInstabilityError
         @testset "uses doctor" begin
-            # its own @stable blocks are left to the registered DispatchDoctor
-            registered, fork = DCUsesDoctor.DispatchDoctor, DispatchCheckup.DispatchDoctor
-            @test_throws registered.TypeInstabilityError DCUsesDoctor.typed_kw(1; T = Float32)
-            @test_throws fork.TypeInstabilityError DCUsesDoctor.plain_unstable(1)
-            # Both respect infer=false even when the module sets it after the definitions.
+            @test_throws TypeInstabilityError DCUsesDoctor.typed_kw(1; T = Float32)  # (its own @stable)
+            @test_throws TypeInstabilityError DCUsesDoctor.plain_unstable(1)
+            # infer=false is respected even when the module sets it after the definitions
             @test DCUsesDoctor.NoInfer.annotated(1) === 1
             @test DCUsesDoctor.NoInfer.plain(1) === 1
         end

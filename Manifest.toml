@@ -2,7 +2,7 @@
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "3cb757237ef19af12f3152d2487965d178403dce"
+project_hash = "fbe342d462baba25020459d4c77c86900fe0cccd"
 
 [[deps.Dates]]
 deps = ["Printf"]
@@ -13,15 +13,14 @@ version = "1.11.0"
 deps = ["DispatchDoctor", "MacroTools", "Scratch", "TOML"]
 path = "."
 uuid = "ca055ede-32eb-4961-937e-82d9c5ec6430"
-version = "0.2.10"
+version = "0.2.11"
 
 [[deps.DispatchDoctor]]
 deps = ["MacroTools", "Preferences"]
-git-tree-sha1 = "0e1df071f699d9085bb645205ff879a62c0793f1"
-repo-rev = "8dd7f3fe2b9ca421c15232b0f758428c45cb758d"
-repo-url = "https://github.com/AzamatB/DispatchDoctor.jl"
-uuid = "c2bcafe0-aaa5-4bef-983d-8af4248d41f3"
-version = "0.4.30"
+git-tree-sha1 = "09da1768122d1a42f0b0e50a8d95f316096e14f8"
+registries = "General"
+uuid = "8d63f2c5-f18a-4cf2-ba9d-b3f60fc568c8"
+version = "0.4.31"
 
     [deps.DispatchDoctor.extensions]
     DispatchDoctorChainRulesCoreExt = "ChainRulesCore"
